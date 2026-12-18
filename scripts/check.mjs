@@ -72,13 +72,17 @@ const cases = [
   ["agent:orphan-bot", "view", "document:public", false], // no principal: fail closed
 ];
 
+const color = process.stdout.isTTY && !process.env.NO_COLOR;
+const paint = (code, s) => (color ? `\x1b[${code}m${s}\x1b[0m` : s);
+
 let failures = 0;
 for (const [agent, action, doc, expected] of cases) {
   const r = await agentCan(agent, action, doc);
   const ok = r.allowed === expected;
   if (!ok) failures++;
+  const verdict = r.allowed ? paint("1;32", "ALLOW") : paint("1;31", "DENY ");
   console.log(
-    `${r.allowed ? "ALLOW" : "DENY "}  ${agent.padEnd(17)} ${action.padEnd(4)} ${doc.padEnd(23)} ${r.reason}${ok ? "" : "   <-- UNEXPECTED"}`,
+    `${verdict}  ${agent.padEnd(17)} ${action.padEnd(4)} ${doc.padEnd(23)} ${paint("2", r.reason)}${ok ? "" : "   <-- UNEXPECTED"}`,
   );
 }
 
