@@ -1,0 +1,15 @@
+{
+  "name": "fga-docs-agents",
+  "version": "1.0.0",
+  "private": true,
+  "description": "OpenFGA model for a docs app, with AI agents as delegated, least-privilege principals",
+  "type": "module",
+  "scripts": {
+    "test": "fga model test --tests store.fga.yaml",
+    "demo": "node scripts/check.mjs"
+  },
+  "dependencies": {
+    "@openfga/sdk": "^0.9.8"
+  },
+  "license": "MIT"
+}
