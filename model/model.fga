@@ -1,0 +1,78 @@
+model
+  schema 1.1
+
+# ---------------------------------------------------------------------------
+# fga-docs-agents
+#
+# A document-collaboration authorization model (Google-Docs style) in OpenFGA,
+# extended with AI agents as delegated, least-privilege principals.
+#
+# Human layer (standard ReBAC):
+#   - inheritance down a folder tree    (editor/viewer from parent)
+#   - group expansion, including nested (group#member inside group)
+#   - public share links                (user:* as a viewer)
+#   - org-level reach                   (member from organization)
+#   - revocation                        (blocked, applied with `but not`)
+#
+# Agent layer (the point of the project):
+#   an agent carries a `principal` (the human it acts for) and is granted
+#   capability scopes, modelled like OAuth scopes as `scope` objects.
+#   The rule, enforced by scripts/check.mjs, is least privilege:
+#
+#     agent may do X on doc  ==  agent holds scope for X
+#                                AND principal(agent) may do X on doc
+#
+#   Scope caps the agent below the human; the principal caps it at the human.
+# ---------------------------------------------------------------------------
+
+type user
+
+type group
+  relations
+    # groups nest: group:leads#member can be a member of group:eng
+    define member: [user, group#member]
+
+type organization
+  relations
+    define admin: [user]
+    define member: [user, group#member] or admin
+
+type folder
+  relations
+    define organization: [organization]
+    define parent: [folder]
+    define owner: [user, group#member]
+    # editor flows down the folder tree
+    define editor: [user, group#member] or owner or editor from parent
+    # viewer flows down the tree and reaches every member of the owning org
+    define viewer: [user, group#member] or editor or viewer from parent or member from organization
+    define can_view: viewer
+    define can_edit: editor
+    define can_create_file: editor
+
+type document
+  relations
+    define parent: [folder]
+    define owner: [user, group#member]
+    define editor: [user, group#member] or owner or editor from parent
+    # user:* is the public share link: anyone with the link can view
+    define viewer: [user, user:*, group#member] or editor or viewer from parent
+    # revocation: a blocked user loses access however it was granted
+    define blocked: [user]
+    define can_view: viewer but not blocked
+    define can_edit: editor but not blocked
+    define can_share: editor but not blocked
+    define can_delete: owner
+
+# An AI agent is its own kind of principal, never a user. It acts on behalf
+# of exactly one human (its principal).
+type agent
+  relations
+    define principal: [user]
+
+# A capability scope an agent can be granted, e.g. scope:docs.read.
+# Holding a scope says "this agent may attempt this kind of action";
+# it never grants access to any particular document on its own.
+type scope
+  relations
+    define granted: [agent]
