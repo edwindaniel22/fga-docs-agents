@@ -9,6 +9,13 @@ inheritance down a folder tree, nested groups, public share links, org-level
 reach and revocation. The agent layer is the point. **An agent can never do
 more than the human it acts for.**
 
+## Demo
+
+![fga model test passing all 38 checks, then the agent demo printing its allow and deny decisions](docs/demo.gif)
+
+The assertion suite passes, then seven agent requests are decided against a
+live OpenFGA server. Recorded with asciinema and rendered with agg.
+
 ## The agent rule
 
 Every agent has one **principal** (the human it acts for) and a set of
