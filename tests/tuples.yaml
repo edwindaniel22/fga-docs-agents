@@ -1,0 +1,114 @@
+# Relationship tuples: the data the model is evaluated against.
+# Shared by the test suite (store.fga.yaml) and the live demo
+# (`fga store import --file store.fga.yaml`).
+
+# --- organization ----------------------------------------------------------
+- user: user:dana
+  relation: admin
+  object: organization:acme
+
+# --- groups (leads is nested inside eng) -----------------------------------
+- user: user:anne
+  relation: member
+  object: group:eng
+- user: user:ben
+  relation: member
+  object: group:eng
+- user: user:mallory
+  relation: member
+  object: group:eng
+- user: user:leo
+  relation: member
+  object: group:leads
+- user: group:leads#member
+  relation: member
+  object: group:eng
+
+# --- folder tree: specs/ and specs/api/ ------------------------------------
+- user: organization:acme
+  relation: organization
+  object: folder:specs
+- user: group:eng#member
+  relation: editor
+  object: folder:specs
+- user: user:carol
+  relation: viewer
+  object: folder:specs
+
+- user: folder:specs
+  relation: parent
+  object: folder:api
+- user: user:frank
+  relation: viewer
+  object: folder:api
+
+# --- documents -------------------------------------------------------------
+# specs/readme, owned by anne
+- user: folder:specs
+  relation: parent
+  object: document:readme
+- user: user:anne
+  relation: owner
+  object: document:readme
+
+# specs/public, shared by public link
+- user: folder:specs
+  relation: parent
+  object: document:public
+- user: "user:*"
+  relation: viewer
+  object: document:public
+
+# specs/api/design, owned by ben
+- user: folder:api
+  relation: parent
+  object: document:api-design
+- user: user:ben
+  relation: owner
+  object: document:api-design
+
+# a standalone document outside any folder or org
+- user: user:grace
+  relation: owner
+  object: document:private-notes
+
+# --- revocation: mallory is in group:eng but blocked on two docs -----------
+- user: user:mallory
+  relation: blocked
+  object: document:readme
+- user: user:mallory
+  relation: blocked
+  object: document:public
+
+# --- agents: each has one principal and a set of scopes --------------------
+# assistant acts for anne (an owner) but is scoped to read only
+- user: user:anne
+  relation: principal
+  object: agent:assistant
+- user: agent:assistant
+  relation: granted
+  object: scope:docs.read
+
+# carol-bot acts for carol (a viewer) but is scoped to write only
+- user: user:carol
+  relation: principal
+  object: agent:carol-bot
+- user: agent:carol-bot
+  relation: granted
+  object: scope:docs.write
+
+# ben-bot acts for ben (an editor) and holds both scopes
+- user: user:ben
+  relation: principal
+  object: agent:ben-bot
+- user: agent:ben-bot
+  relation: granted
+  object: scope:docs.read
+- user: agent:ben-bot
+  relation: granted
+  object: scope:docs.write
+
+# orphan-bot holds a scope but has no principal: it must never act
+- user: agent:orphan-bot
+  relation: granted
+  object: scope:docs.read

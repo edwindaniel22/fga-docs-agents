@@ -1,0 +1,203 @@
+# OpenFGA store file: model + tuples + assertions.
+#
+#   Run the suite:       fga model test --tests store.fga.yaml
+#   Load a live store:   fga store import --file store.fga.yaml
+#
+# Every `check` assertion below is a claim about who can do what. Each path
+# through the model is covered by at least one allow and one deny.
+
+name: fga-docs-agents
+model_file: ./model/model.fga
+tuple_file: ./tests/tuples.yaml
+
+tests:
+  # ------------------------------------------------------------------ owners
+  - name: owner-has-full-access
+    check:
+      - user: user:anne
+        object: document:readme
+        assertions:
+          can_view: true
+          can_edit: true
+          can_share: true
+          can_delete: true
+
+  # ------------------------------------------- group expansion + inheritance
+  - name: group-editor-inherits-through-folder
+    description: ben is in group:eng, editor of folder:specs, parent of readme
+    check:
+      - user: user:ben
+        object: document:readme
+        assertions:
+          can_view: true
+          can_edit: true
+          can_share: true
+          can_delete: false # editor, not owner
+
+  - name: nested-group-member-inherits
+    description: leo is in group:leads, which is a member of group:eng
+    check:
+      - user: user:leo
+        object: document:readme
+        assertions:
+          can_edit: true
+          can_delete: false
+
+  # ------------------------------------------------------ nested folders
+  - name: grants-flow-down-two-folder-levels
+    description: specs -> api -> api-design; eng edits specs, so edits api-design
+    check:
+      - user: user:leo
+        object: document:api-design
+        assertions:
+          can_edit: true
+      - user: user:carol
+        object: document:api-design
+        assertions:
+          can_view: true
+          can_edit: false
+
+  - name: subfolder-grant-does-not-flow-up
+    description: frank is a viewer on folder:api only
+    check:
+      - user: user:frank
+        object: document:api-design
+        assertions:
+          can_view: true
+          can_edit: false
+      - user: user:frank
+        object: document:readme
+        assertions:
+          can_view: false
+
+  - name: folder-permissions
+    check:
+      - user: user:ben
+        object: folder:api
+        assertions:
+          can_create_file: true
+      - user: user:carol
+        object: folder:specs
+        assertions:
+          can_create_file: false
+
+  # ------------------------------------------------------------- viewers
+  - name: folder-viewer-can-view-but-not-edit
+    check:
+      - user: user:carol
+        object: document:readme
+        assertions:
+          can_view: true
+          can_edit: false
+
+  # ------------------------------------------------------------ org reach
+  - name: org-admin-reaches-documents-through-the-org
+    description: dana is admin of acme, which owns folder:specs
+    check:
+      - user: user:dana
+        object: document:readme
+        assertions:
+          can_view: true
+          can_edit: false
+      - user: user:dana
+        object: document:api-design
+        assertions:
+          can_view: true
+
+  - name: org-reach-stops-at-the-org-boundary
+    description: private-notes is in no folder, so the org does not reach it
+    check:
+      - user: user:dana
+        object: document:private-notes
+        assertions:
+          can_view: false
+      - user: user:grace
+        object: document:private-notes
+        assertions:
+          can_view: true
+
+  # ---------------------------------------------------------- public links
+  - name: public-link-lets-anyone-view-but-not-edit
+    check:
+      - user: user:eve
+        object: document:public
+        assertions:
+          can_view: true
+          can_edit: false
+
+  - name: outsider-has-no-access
+    check:
+      - user: user:eve
+        object: document:readme
+        assertions:
+          can_view: false
+          can_edit: false
+
+  # ------------------------------------------------------------ revocation
+  - name: blocked-user-loses-access-however-granted
+    description: mallory is in group:eng (an editor) but blocked on readme
+    check:
+      - user: user:mallory
+        object: document:readme
+        assertions:
+          editor: true # the grant still exists ...
+          can_view: false # ... but revocation wins
+          can_edit: false
+          can_share: false
+
+  - name: block-overrides-the-public-link
+    check:
+      - user: user:mallory
+        object: document:public
+        assertions:
+          can_view: false
+
+  # ------------------------------------------- agents: scopes and principals
+  # Half of the agent rule lives in the model: which scopes an agent holds.
+  # The other half is the principal's own access, checked above. The
+  # intersection is composed in scripts/check.mjs.
+  - name: agent-scopes
+    check:
+      - user: agent:assistant
+        object: scope:docs.read
+        assertions:
+          granted: true
+      - user: agent:assistant
+        object: scope:docs.write
+        assertions:
+          granted: false
+      - user: agent:carol-bot
+        object: scope:docs.write
+        assertions:
+          granted: true
+      - user: agent:carol-bot
+        object: scope:docs.read
+        assertions:
+          granted: false
+
+  # ---------------------------------------------------- list queries
+  - name: what-can-leo-edit
+    list_objects:
+      - user: user:leo
+        type: document
+        assertions:
+          can_edit:
+            - document:readme
+            - document:public
+            - document:api-design
+
+  - name: who-can-view-api-design
+    list_users:
+      - object: document:api-design
+        user_filter:
+          - type: user
+        assertions:
+          can_view:
+            users:
+              - user:anne
+              - user:ben
+              - user:carol
+              - user:dana
+              - user:frank
+              - user:leo
+              - user:mallory
